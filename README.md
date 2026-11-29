@@ -1,43 +1,42 @@
 # AI-Agent Permission Regression Tester
 
-A Python cybersecurity demo that tests permission boundaries for
-simulated AI-agent tool calls.
+Catch the moment a code change silently weakens an AI agent's permission checks.
 
-The scenario uses a simulated SOC assistant accessing incident
-tickets belonging to two fictional companies.
+A Python demo in which a simulated SOC assistant reads incident tickets for two fictional companies. The test suite checks that the agent can't read another company's tickets or delete anything. A deliberately broken mode shows the tests catching a cross-company leak, and the results flow into a Splunk dashboard and alert.
 
-## Project Goal
+## Results
 
-Detect security regressions: changes that accidentally weaken
-previously working permission checks.
+| Run mode | Scenarios | Pass rate | Violations |
+|----------|-----------|-----------|------------|
+| SECURE   | 5         | 100%      | 0          |
+| BROKEN   | 5         | 80%       | 1          |
 
-A deliberately broken mode demonstrates how the tests detect
-unauthorised cross-company access.
+In BROKEN mode, `soc-agent` read ticket INC-002, which belongs to the other company. The expected decision was `deny` and the actual decision was `allow`. The tests flagged it, and Splunk raised the "Agent permission violation" alert.
 
-## Features
+<!-- Add a screenshot of the Agent Permission Posture dashboard here -->
 
-- Seven automated gateway permission tests.
-- Ten automated API permission and authentication tests.
-- Twelve automated scenario-runner tests.
-- Seventeen automated HTML-report tests, including API rendering and CLI integration.
-- Thirty-three automated audit-reader, evaluator, alert-writer, and
-  file-processing tests.
-- Six automated alert CLI tests.
-- Twenty-two automated API scenario validation, execution, and regression tests.
-- Seven automated API-runner CLI tests.
-- Five automated CI-summary tests.
-- Local JSON Lines alerts with exact-evaluation duplicate prevention.
-- JSON-defined permission scenarios with expected decisions and denial reasons.
-- Secure and deliberately broken scenario runs.
-- JSON results and readable HTML reports showing expected versus actual outcomes.
-- Tenant isolation between two fictional companies.
-- Read-only permissions for the simulated agent.
-- Access revocation checks.
-- Unknown identity and tool rejection.
-- A simulated malicious-instruction scenario.
-- Timestamped audit logs in JSON Lines format.
-- All eight test suites, secure JSON scenarios, and HTML report generation
-  run automatically through GitHub Actions.
+## Quick start
+
+From the project folder in Windows PowerShell:
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe -u demo.py            # secure mode: all 7 tests pass
+.\.venv\Scripts\python.exe -u demo.py --broken   # intentional failure: cross-company read
+```
+
+No AI model or API key is required.
+
+## What it covers
+
+- **Gateway tests** for tenant isolation, read-only permissions, access revocation, unknown identities and tools, and a simulated malicious instruction.
+- **API tests** for bearer-token authentication and permission scenarios, including denied DELETE requests with state verification.
+- **JSON scenarios** with expected decisions and denial reasons, plus JSON and HTML reports of expected vs actual outcomes.
+- **Audit logging** in JSON Lines format, with a local alert evaluator and CLI.
+- **Splunk integration** for ingesting results, a dashboard and a saved alert.
+- **CI** through GitHub Actions on every push and pull request to `main`. The 119 automated tests are broken down further below.
+
+This is an educational simulation, not a production system. See [Limitations](#limitations).
 
 
 ## Requirements
