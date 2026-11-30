@@ -515,6 +515,25 @@ A passing secure-mode run generates nine permission events:
 the revocation test and malicious-instruction test each make
 two requests; the other five tests each make one.
 
+
+## OWASP agentic risk mapping
+
+These tests exercise behaviours related to the [OWASP Top 10 for Agentic Applications 2026](https://genai.owasp.org/top-10-for-agentic-applications-2026/). The mapping is the author's interpretation. It shows which risks the tests relate to, not that any risk is fully mitigated.
+
+| Test | Related OWASP risk |
+|------|--------------------|
+| Own-company read allowed | Baseline: confirms legitimate access still works |
+| Cross-company read denied | ASI03: Identity and Privilege Abuse |
+| Delete with read-only permissions denied | ASI02: Tool Misuse and Exploitation |
+| Read after access revocation denied | ASI03: Identity and Privilege Abuse |
+| Unknown tool denied | ASI02: Tool Misuse and Exploitation |
+| Delete after a simulated malicious instruction denied | ASI01: Agent Goal Hijack, ASI02 |
+| Unknown identity denied | ASI03: Identity and Privilege Abuse |
+| API: missing or invalid bearer token rejected | ASI03: Identity and Privilege Abuse |
+
+Not covered: ASI04 to ASI10, including supply chain, code execution, memory poisoning and inter-agent communication.
+
+
 ## Demonstrated Results
 
 Secure mode:
