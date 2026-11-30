@@ -2,7 +2,7 @@
 
 Catch the moment a code change silently weakens an AI agent's permission checks.
 
-A Python demo in which a simulated SOC assistant reads incident tickets for two fictional companies. The test suite checks that the agent can't read another company's tickets or delete anything. A deliberately broken mode shows the tests catching a cross-company leak, and the results flow into a Splunk dashboard and alert.
+A Python demo in which a simulated SOC assistant reads incident tickets for two fictional companies. The test suite checks that the agent can't read another company's tickets or delete anything. A deliberately broken mode shows the tests catching a cross-company leak, and the results can optionally be loaded into Splunk for a dashboard and alert.
 
 ## Results
 
@@ -11,9 +11,9 @@ A Python demo in which a simulated SOC assistant reads incident tickets for two 
 | SECURE   | 5         | 100%      | 0          |
 | BROKEN   | 5         | 80%       | 1          |
 
-In BROKEN mode, `soc-agent` read ticket INC-002, which belongs to the other company. The expected decision was `deny` and the actual decision was `allow`. The tests flagged it, and Splunk raised the "Agent permission violation" alert.
+In BROKEN mode, `soc-agent` read ticket INC-002, which belongs to the other company. The expected decision was `deny` and the actual decision was `allow`. The tests flagged it, and the optional Splunk alert "Agent permission violation" fired.
 
-<!-- Add a screenshot of the Agent Permission Posture dashboard here -->
+![Agent Permission Posture dashboard](docs/splunk-dashboard.png)
 
 ## Quick start
 
@@ -33,7 +33,7 @@ No AI model or API key is required.
 - **API tests** for bearer-token authentication and permission scenarios, including denied DELETE requests with state verification.
 - **JSON scenarios** with expected decisions and denial reasons, plus JSON and HTML reports of expected vs actual outcomes.
 - **Audit logging** in JSON Lines format, with a local alert evaluator and CLI.
-- **Splunk integration** for ingesting results, a dashboard and a saved alert.
+- **Optional Splunk integration** for ingesting results, a dashboard and a saved alert.
 - **CI** through GitHub Actions on every push and pull request to `main`. The 119 automated tests are broken down further below.
 
 This is an educational simulation, not a production system. See [Limitations](#limitations).
