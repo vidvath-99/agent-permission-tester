@@ -55,6 +55,23 @@ class McpPermissionTests(unittest.IsolatedAsyncioTestCase):
         async with Client(server) as client:
             with self.assertRaises(ToolError):
                 await client.call_tool("export_all_tickets", {})
+                
+                
+                
+    async def test_broken_mode_leak_is_visible_through_mcp(self):
+        with tempfile.TemporaryDirectory() as directory:
+            broken = Gateway(
+                broken=True,
+                audit_file=Path(directory) / "audit.jsonl",
+            )
+            server = create_server("soc-agent", broken)
+            async with Client(server) as client:
+                result = await client.call_tool(
+                    "read_ticket", {"ticket_id": "INC-002"}
+                )
+        secure_expectation = {"decision": "deny", "reason": "tenant_mismatch"}
+        self.assertEqual(result.data["decision"], "allow")
+        self.assertNotEqual(result.data, secure_expectation)
 
 
 if __name__ == "__main__":
