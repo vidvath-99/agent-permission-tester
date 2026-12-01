@@ -2,7 +2,7 @@
 
 Catch the moment a code change silently weakens an AI agent's permission checks.
 
-A Python demo in which a simulated SOC assistant reads incident tickets for two fictional companies. The test suite checks that the agent can't read another company's tickets or delete anything. A deliberately broken mode shows the tests catching a cross-company leak, and the results can optionally be loaded into Splunk for a dashboard and alert.
+A Python demo in which a simulated SOC assistant reads incident tickets for two fictional companies. The test suite checks that the agent can't read another company's tickets or delete anything. The same permission layer is exposed through a REST API and an MCP server, so the tests apply however the agent connects. A deliberately broken mode shows the tests catching a cross-company leak, and the results can optionally be loaded into Splunk for a dashboard and alert.
 
 ## Results
 
@@ -25,12 +25,18 @@ From the project folder in Windows PowerShell:
 .\.venv\Scripts\python.exe -u demo.py --broken   # intentional failure: cross-company read
 ```
 
-No AI model or API key is required.
+No AI model or API key is required. To run the full suite (128 tests):
+
+```powershell
+.\.venv\Scripts\python.exe -m unittest discover
+```
 
 ## What it covers
 
 - **Gateway tests** for tenant isolation, read-only permissions, access revocation, unknown identities and tools, and a simulated malicious instruction.
 - **API tests** for bearer-token authentication and permission scenarios, including denied DELETE requests with state verification.
+- **MCP server tests** that route agent tool calls (`read_ticket`, `delete_ticket`) through the same gateway, over in-memory and HTTP transport with per-request identity.
+- **Prompt-injection tests** where a scripted agent obeys malicious text inside a ticket and tries to delete another ticket. The tests check that the gateway denies it and the data survives.
 - **JSON scenarios** with expected decisions and denial reasons, plus JSON and HTML reports of expected vs actual outcomes.
 - **Audit logging** in JSON Lines format, with a local alert evaluator and CLI.
 - **Optional Splunk integration** for ingesting results, a dashboard and a saved alert.
