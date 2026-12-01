@@ -37,6 +37,9 @@ jobs:
         run: python -m unittest -v test_api
       - name: Run API scenario runner tests
         run: python -m unittest -v test_api_runner test_api_runner_cli
+        
+      - name: Run MCP permission tests
+        run: python -m unittest -v test_mcp_server
 
       - name: Run API permission scenarios
         run: |
