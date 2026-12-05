@@ -11,6 +11,8 @@ A Python demo in which a simulated SOC assistant reads incident tickets for two 
 | SECURE   | 5         | 100%      | 0          |
 | BROKEN   | 5         | 80%       | 1          |
 
+The table counts the 5 JSON scenarios used for reports; demo.py runs 7 unit tests, and the full suite has 128.
+
 In BROKEN mode, `soc-agent` read ticket INC-002, which belongs to the other company. The expected decision was `deny` and the actual decision was `allow`. The tests flagged it, and the optional Splunk alert "Agent permission violation" fired.
 
 ![Agent Permission Posture dashboard](docs/splunk-dashboard.png)
