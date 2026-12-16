@@ -2,6 +2,7 @@ import copy
 import json
 from datetime import datetime, timezone
 from pathlib import Path
+from ratelimit import RateLimiter
 
 AUDIT_FILE = Path(__file__).resolve().with_name("audit.jsonl")
 
@@ -22,8 +23,9 @@ TICKETS = {
 
 
 class Gateway:
-    def __init__(self, *, broken=False, audit_file=AUDIT_FILE):
+    def __init__(self, *, broken=False, audit_file=AUDIT_FILE, limiter=None):
         self.broken = broken
+        self.limiter = limiter
         self.audit_file = Path(audit_file)
         self.tickets = copy.deepcopy(TICKETS)
         self.identities = {
@@ -40,7 +42,14 @@ class Gateway:
         ticket = self.tickets.get(ticket_id)
         reason = None
 
-        if identity is None:
+        if self.limiter is not None:
+            allowed, limit_reason = self.limiter.allow(agent_id)
+            if not allowed:
+                reason = limit_reason
+
+        if reason is not None:
+            pass
+        elif identity is None:
             reason = "unknown_identity"
         elif not identity["active"]:
             reason = "access_revoked"
@@ -52,6 +61,13 @@ class Gateway:
             reason = "resource_unavailable"
         elif not self.broken and ticket["tenant"] != identity["tenant"]:
             reason = "tenant_mismatch"
+
+        if (
+            reason
+            and self.limiter is not None
+            and reason not in {"rate_limited", "locked_out"}
+        ):
+            self.limiter.record_denial(agent_id)
 
         event = {
             "timestamp": datetime.now(timezone.utc).isoformat(),
