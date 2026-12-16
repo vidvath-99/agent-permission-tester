@@ -648,3 +648,19 @@ Saved as the hourly alert "Agent permission violation" (severity High).
 - Cross-company-read BROKEN vs SECURE comparison
 
 ![Dashboard](docs/splunk-dashboard.png)
+
+
+### Rate limiting and lockout
+
+The gateway has an optional per-token limiter (`ratelimit.py`). It caps call volume and locks a token out after repeated denials.
+
+In `volume_test.py`, one token sends 200 requests for another tenant's ticket:
+
+| Mode | Limiter | Result |
+|---|---|---|
+| Secure | Off | 200 denied (`tenant_mismatch`) |
+| Secure | On | 3 denied, 197 blocked (`locked_out`) |
+| Broken | Off | 200 leaked |
+| Broken | On | 100 leaked, then capped |
+
+The limiter reduces probing and limits exposure. It does not replace the tenant check: in broken mode nothing is denied, so the lockout never triggers and only the call cap limits the damage.

@@ -33,17 +33,3 @@ print("broken, no limiter:  ", run_broken(None), "leaked")
 print("broken, with limiter:", run_broken(RateLimiter(max_calls=100, window=10, max_denials=3)), "leaked")
 
 
-def run_broken(limiter):
-    path = os.path.join(tempfile.mkdtemp(), "audit.jsonl")
-    g = Gateway(broken=True, audit_file=path, limiter=limiter)
-    leaked = 0
-    for _ in range(200):
-        try:
-            g.call("soc-agent", "tickets:read", "INC-002")
-            leaked += 1
-        except PermissionError:
-            pass
-    return leaked
-
-print("broken, no limiter:  ", run_broken(None), "leaked")
-print("broken, with limiter:", run_broken(RateLimiter(max_calls=100, window=10, max_denials=3)), "leaked")
