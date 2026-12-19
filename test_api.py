@@ -313,6 +313,45 @@ class APIPermissionTests(unittest.TestCase):
         )
         self.assertEqual(delete.status_code, 403)
         self.assertEqual(self.app.state.gateway.tickets, before)
+        
+    def test_tampering_attempts_are_audited_as_authenticated_agent(self):
+        import json
+
+        gateway = self.app.state.gateway
+
+        control = self.client.get("/tickets/INC-002", headers=self.headers_a)
+        self.assertEqual(control.status_code, 404)
+        expected_agent = gateway.audit[-1]["agent"]
+
+        start = len(gateway.audit)
+        spoofed = {
+            **self.headers_a,
+            "X-Tenant": "company-b",
+            "X-Agent-Id": "company-b-agent",
+        }
+
+        self.client.get("/tickets/INC-002?tenant=company-b", headers=spoofed)
+        self.client.delete("/tickets/INC-002?tenant=company-b", headers=spoofed)
+        for variant in ("inc-002", "INC-002%20", "%49NC-002"):
+            self.client.get(f"/tickets/{variant}", headers=self.headers_a)
+
+        events = gateway.audit[start:]
+        self.assertEqual(len(events), 5)
+
+        allowed_reasons = {
+            "tenant_mismatch",
+            "resource_unavailable",
+            "missing_permission",
+        }
+        for event in events:
+            self.assertEqual(event["agent"], expected_agent)
+            self.assertEqual(event["decision"], "deny")
+            self.assertIn(event["reason"], allowed_reasons)
+            self.assertNotIn("CONFIDENTIAL", json.dumps(event))
+            self.assertNotEqual(event["agent"], "company-b-agent")
+
+        lines = gateway.audit_file.read_text(encoding="utf-8").splitlines()
+        self.assertEqual([json.loads(line) for line in lines[-5:]], events)
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
