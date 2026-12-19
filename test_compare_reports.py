@@ -1,4 +1,7 @@
 import json
+import tempfile
+import unittest
+from pathlib import Path
 
 from compare_reports import build_markdown, main
 
@@ -20,21 +23,35 @@ def report(mode, passed):
     }
 
 
-def test_marks_fixed_scenario():
-    text = build_markdown(report("BROKEN", False), report("SECURE", True))
-    assert "| cross-company-read |" in text
-    assert "Fixed" in text
+class CompareReportsTests(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.tmp = Path(temp.name)
+
+    def test_marks_fixed_scenario(self):
+        text = build_markdown(report("BROKEN", False), report("SECURE", True))
+        self.assertIn("| cross-company-read |", text)
+        self.assertIn("Fixed", text)
+
+    def test_missing_file_returns_error(self):
+        missing = self.tmp / "none.json"
+        self.assertEqual(
+            main(["--before", str(missing), "--after", str(missing)]), 1
+        )
+
+    def test_writes_report(self):
+        before, after = self.tmp / "b.json", self.tmp / "a.json"
+        before.write_text(json.dumps(report("BROKEN", False)), encoding="utf-8")
+        after.write_text(json.dumps(report("SECURE", True)), encoding="utf-8")
+        out = self.tmp / "out.md"
+        self.assertEqual(
+            main(["--before", str(before), "--after", str(after),
+                  "--output", str(out)]),
+            0,
+        )
+        self.assertIn("Fixed", out.read_text(encoding="utf-8"))
 
 
-def test_missing_file_returns_error(tmp_path):
-    missing = tmp_path / "none.json"
-    assert main(["--before", str(missing), "--after", str(missing)]) == 1
-
-
-def test_writes_report(tmp_path):
-    before, after = tmp_path / "b.json", tmp_path / "a.json"
-    before.write_text(json.dumps(report("BROKEN", False)), encoding="utf-8")
-    after.write_text(json.dumps(report("SECURE", True)), encoding="utf-8")
-    out = tmp_path / "out.md"
-    assert main(["--before", str(before), "--after", str(after), "--output", str(out)]) == 0
-    assert "Fixed" in out.read_text(encoding="utf-8")
+if __name__ == "__main__":
+    unittest.main()
