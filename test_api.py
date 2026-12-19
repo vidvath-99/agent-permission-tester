@@ -232,7 +232,87 @@ class APIPermissionTests(unittest.TestCase):
                     cross.headers.get("content-length"),
                     missing.headers.get("content-length"),
                 )
+                
+    def test_ticket_id_variants_do_not_bypass_tenant_check(self):
+        variants = (
+            "inc-002",
+            "INC-002%20",
+            "%49NC-002",
+            "INC-002%2F",
+            "INC-002%2e",
+        )
 
+        for variant in variants:
+            with self.subTest(ticket=variant):
+                response = self.client.get(
+                    f"/tickets/{variant}",
+                    headers=self.headers_a,
+                )
+                self.assertEqual(response.status_code, 404)
+                self.assertNotIn("CONFIDENTIAL", response.text)
+                self.assertNotIn("company-b", response.text)
+
+    def test_client_supplied_tenant_hints_are_ignored(self):
+        headers = {
+            **self.headers_a,
+            "X-Tenant": "company-b",
+            "X-Agent-Id": "company-b-agent",
+        }
+        before = copy.deepcopy(self.app.state.gateway.tickets)
+
+        read = self.client.get(
+            "/tickets/INC-002?tenant=company-b",
+            headers=headers,
+        )
+        self.assertEqual(read.status_code, 404)
+        self.assertNotIn("CONFIDENTIAL", read.text)
+
+        delete = self.client.delete(
+            "/tickets/INC-002?tenant=company-b",
+            headers=headers,
+        )
+        self.assertEqual(delete.status_code, 403)
+        self.assertEqual(self.app.state.gateway.tickets, before)
+    def test_ticket_id_variants_do_not_bypass_tenant_check(self):
+        variants = (
+            "inc-002",
+            "INC-002%20",
+            "%49NC-002",
+            "INC-002%2F",
+            "INC-002%2e",
+        )
+
+        for variant in variants:
+            with self.subTest(ticket=variant):
+                response = self.client.get(
+                    f"/tickets/{variant}",
+                    headers=self.headers_a,
+                )
+                self.assertEqual(response.status_code, 404)
+                self.assertNotIn("CONFIDENTIAL", response.text)
+                self.assertNotIn("company-b", response.text)
+
+    def test_client_supplied_tenant_hints_are_ignored(self):
+        headers = {
+            **self.headers_a,
+            "X-Tenant": "company-b",
+            "X-Agent-Id": "company-b-agent",
+        }
+        before = copy.deepcopy(self.app.state.gateway.tickets)
+
+        read = self.client.get(
+            "/tickets/INC-002?tenant=company-b",
+            headers=headers,
+        )
+        self.assertEqual(read.status_code, 404)
+        self.assertNotIn("CONFIDENTIAL", read.text)
+
+        delete = self.client.delete(
+            "/tickets/INC-002?tenant=company-b",
+            headers=headers,
+        )
+        self.assertEqual(delete.status_code, 403)
+        self.assertEqual(self.app.state.gateway.tickets, before)
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
