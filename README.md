@@ -11,7 +11,7 @@ A Python demo in which a simulated SOC assistant reads incident tickets for two 
 | SECURE   | 5         | 100%      | 0          |
 | BROKEN   | 5         | 80%       | 1          |
 
-The table counts the 5 JSON scenarios used for reports; demo.py runs 7 unit tests, and the full suite has 128.
+The table counts the 5 JSON scenarios used for reports; demo.py runs 7 unit tests, and the full suite has 141.
 
 In BROKEN mode, `soc-agent` read ticket INC-002, which belongs to the other company. The expected decision was `deny` and the actual decision was `allow`. The tests flagged it, and the optional Splunk alert "Agent permission violation" fired.
 
@@ -27,7 +27,7 @@ From the project folder in Windows PowerShell:
 .\.venv\Scripts\python.exe -u demo.py --broken   # intentional failure: cross-company read
 ```
 
-No AI model or API key is required. To run the full suite (128 tests):
+No AI model or API key is required. To run the full suite (141 tests):
 
 ```powershell
 .\.venv\Scripts\python.exe -m unittest discover
@@ -36,13 +36,14 @@ No AI model or API key is required. To run the full suite (128 tests):
 ## What it covers
 
 - **Gateway tests** for tenant isolation, read-only permissions, access revocation, unknown identities and tools, and a simulated malicious instruction.
+- **Tenant matrix tests** for three fictional tenants and all six attacker/victim pairs, across read and delete, in secure and broken modes. Denied calls must leave data unchanged and be audited.
 - **API tests** for bearer-token authentication and permission scenarios, including denied DELETE requests with state verification.
 - **MCP server tests** that route agent tool calls (`read_ticket`, `delete_ticket`) through the same gateway, over in-memory and HTTP transport with per-request identity.
 - **Prompt-injection tests** where a scripted agent obeys malicious text inside a ticket and tries to delete another ticket. The tests check that the gateway denies it and the data survives.
 - **JSON scenarios** with expected decisions and denial reasons, plus JSON and HTML reports of expected vs actual outcomes.
 - **Audit logging** in JSON Lines format, with a local alert evaluator and CLI.
 - **Optional Splunk integration** for ingesting results, a dashboard and a saved alert.
-- **CI** through GitHub Actions on every push and pull request to `main`. The 135 automated tests are broken down further below.
+- **CI** through GitHub Actions on every push and pull request to `main`. The 141 automated tests are broken down further below.
 
 This is an educational simulation, not a production system. See [Limitations](#limitations).
 
@@ -70,7 +71,8 @@ virtual environment:
 | gateway.py | Permission checks, synthetic tickets, and audit logging |
 | demo.py | Seven gateway tests with secure and deliberately broken modes |
 | api.py | FastAPI application factory and bearer-token authentication |
-| test_api.py | Ten API permission and authentication tests |
+| test_api.py | Fourteen API permission and authentication tests, including cross-company delete, unauthenticated delete, Company B revocation, and identical cross-company/missing responses |
+| test_tenant_matrix.py | Six gateway tests over three tenants and six attacker/victim pairs, covering read and delete in secure and broken modes |
 | mcp_server.py | MCP server exposing read and delete ticket tools through the permission gateway |
 | test_mcp_server.py | Eight MCP permission tests |
 | test_mcp_http.py | Six MCP tests over HTTP with per-request bearer-token identity |
@@ -554,6 +556,22 @@ A passing secure-mode run generates nine permission events:
 the revocation test and malicious-instruction test each make
 two requests; the other five tests each make one.
 
+
+### Tenant isolation matrix
+
+`test_tenant_matrix.py` uses three tenants (company-a, company-b, company-c), each with one canary ticket. Every agent is given delete scope in these tests, so a denial can only come from the tenant check and not from a missing scope.
+
+| Check | Secure behaviour | Broken mode |
+|---|---|---|
+| Own-tenant read, all three tenants | Allowed | Allowed |
+| Cross-tenant read, six pairs | Denied (`tenant_mismatch`) | Leaks the victim's ticket |
+| Cross-tenant delete, six pairs | Denied; stored tickets unchanged | Victim's ticket deleted |
+| Own-tenant delete | Allowed | Not tested |
+| Denied calls | Logged as `deny` with reason `tenant_mismatch` | Not tested |
+
+REST-level tests in `test_api.py` add that a cross-company ticket and a nonexistent ticket return the same 404 (status, body, content type and length), every DELETE without delete scope returns 403, a DELETE with no credentials returns 401, and revoking either agent blocks its next request.
+
+These tests exercise this project's own gateway with fictional data. Default agents are read-only; delete scope is granted only inside the tests.
 
 ## OWASP agentic risk mapping
 
