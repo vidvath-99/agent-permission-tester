@@ -178,6 +178,61 @@ class APIPermissionTests(unittest.TestCase):
         )
         self.assertEqual(second.status_code, 403)
 
+    def test_delete_requires_credentials(self):
+        response = self.client.delete("/tickets/INC-001")
+        self.assertEqual(response.status_code, 401)
+        self.assertIn("INC-001", self.app.state.gateway.tickets)
+
+    def test_cross_company_delete_blocked_and_state_unchanged(self):
+        cases = (
+            (self.headers_a, "INC-002"),
+            (self.headers_b, "INC-001"),
+        )
+
+        for headers, ticket_id in cases:
+            with self.subTest(ticket=ticket_id):
+                before = copy.deepcopy(self.app.state.gateway.tickets)
+                response = self.client.delete(
+                    f"/tickets/{ticket_id}",
+                    headers=headers,
+                )
+                self.assertEqual(response.status_code, 403)
+                self.assertEqual(self.app.state.gateway.tickets, before)
+
+    def test_company_b_revocation_blocks_next_request(self):
+        first = self.client.get("/tickets/INC-002", headers=self.headers_b)
+        self.assertEqual(first.status_code, 200)
+
+        self.app.state.gateway.identities["company-b-agent"]["active"] = False
+
+        second = self.client.get("/tickets/INC-002", headers=self.headers_b)
+        self.assertEqual(second.status_code, 403)
+
+    def test_cross_company_and_missing_look_identical_both_ways(self):
+        cases = (
+            (self.headers_a, "INC-002"),
+            (self.headers_b, "INC-001"),
+        )
+
+        for headers, other_ticket in cases:
+            with self.subTest(ticket=other_ticket):
+                cross = self.client.get(
+                    f"/tickets/{other_ticket}", headers=headers
+                )
+                missing = self.client.get(
+                    "/tickets/DOES-NOT-EXIST", headers=headers
+                )
+                self.assertEqual(cross.status_code, missing.status_code)
+                self.assertEqual(cross.json(), missing.json())
+                self.assertEqual(
+                    cross.headers.get("content-type"),
+                    missing.headers.get("content-type"),
+                )
+                self.assertEqual(
+                    cross.headers.get("content-length"),
+                    missing.headers.get("content-length"),
+                )
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
