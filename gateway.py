@@ -73,6 +73,7 @@ class Gateway:
             "timestamp": datetime.now(timezone.utc).isoformat(),
             "mode": "BROKEN" if self.broken else "SECURE",
             "agent": agent_id,
+            "tenant": identity["tenant"] if identity else None,
             "tool": tool,
             "ticket": ticket_id,
             "decision": "deny" if reason else "allow",
